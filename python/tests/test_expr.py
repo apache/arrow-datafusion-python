@@ -40,6 +40,8 @@ from datafusion.expr import (
     EXPR_TYPE_ERROR,
     Aggregate,
     AggregateFunction,
+    AsOfJoin,
+    AsOfMatch,
     BinaryExpr,
     Column,
     CopyTo,
@@ -49,6 +51,8 @@ from datafusion.expr import (
     Filter,
     Limit,
     Literal,
+    MaterializedCte,
+    MaterializedCteScan,
     Projection,
     RecursiveQuery,
     Show,
@@ -404,6 +408,23 @@ def test_describe_table(sql, kind):
     assert plan.kind() == kind
 
 
+def test_show_schema():
+    ctx = SessionContext()
+    ctx.sql("CREATE TABLE foo (a int, b int)").collect()
+
+    plan = ctx.sql("describe select a from foo").logical_plan().to_variant()
+    assert plan.schema().names == ["a"]
+
+    plan = ctx.sql("describe foo").logical_plan().to_variant()
+    assert plan.schema() is None
+    assert plan.output_schema().field_names() == [
+        "column_name",
+        "data_type",
+        "is_nullable",
+    ]
+    assert ctx.table("foo").schema().names == ["a", "b"]
+
+
 def test_dml_statement():
     ctx = SessionContext()
     ctx.sql("CREATE TABLE foo (a int, b int)").collect()
@@ -435,6 +456,16 @@ def test_recursive_query():
     assert isinstance(plan, RecursiveQuery)
 
 
+def _find_variants(plan, variant_type):
+    found = []
+    variant = plan.to_variant()
+    if isinstance(variant, variant_type):
+        found.append(variant)
+    for child in plan.inputs():
+        found.extend(_find_variants(child, variant_type))
+    return found
+
+
 def test_materialized_cte():
     ctx = SessionContext()
     ctx.sql("SET datafusion.sql_parser.dialect = 'PostgreSQL'")
@@ -461,6 +492,19 @@ def test_materialized_cte():
 
     result = pa.Table.from_batches(df.collect())
     assert result.column("a").to_pylist() == [1, 1]
+
+    cte = df.logical_plan().to_variant()
+    assert isinstance(cte, MaterializedCte)
+    assert cte.name() == "t"
+    assert cte.cte().to_variant().alias() == "t"
+    assert _find_variants(cte.cte(), MaterializedCteScan) == []
+
+    scans = _find_variants(cte.continuation(), MaterializedCteScan)
+    assert len(scans) == 2
+    for scan in scans:
+        assert scan.name() == "t"
+        assert scan.id() == cte.id()
+        assert scan.schema().field_names() == ["t.a"]
 
 
 def test_asof_join():
@@ -492,6 +536,27 @@ def test_asof_join():
 
     result = pa.Table.from_batches(df.collect()).sort_by("a")
     assert result.to_pydict() == {"a": [10, 20, 30], "b": [100, 200, None]}
+
+    (join,) = _find_variants(df.logical_plan(), AsOfJoin)
+    match = join.match_condition()
+    assert isinstance(match, AsOfMatch)
+    assert match.left().canonical_name() == "t1.ts"
+    assert match.op() == "<="
+    assert match.right().canonical_name() == "t2.ts"
+    assert [
+        (left.canonical_name(), right.canonical_name()) for left, right in join.on()
+    ] == [("t1.k", "t2.k")]
+    assert str(join.join_constraint()) == "On"
+    assert join.left().to_variant().alias() == "t1"
+    assert join.right().to_variant().alias() == "t2"
+    assert join.schema().field_names() == [
+        "t1.k",
+        "t1.ts",
+        "t1.a",
+        "t2.k",
+        "t2.ts",
+        "t2.b",
+    ]
 
 
 def test_values():
