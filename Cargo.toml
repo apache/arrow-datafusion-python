@@ -24,7 +24,7 @@ description = "Apache DataFusion DataFrame and SQL Query Engine"
 readme = "README.md"
 license = "Apache-2.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.95"
 
 [workspace]
 members = [
@@ -74,3 +74,7 @@ datafusion-python-util = { path = "crates/util", version = "55.0.0" }
 [profile.release]
 lto = "thin"
 codegen-units = 2
+
+# We cannot publish to crates.io with any patches in the below section. Developers
+# must remove any entries in this section before creating a release candidate.
+[patch.crates-io]
