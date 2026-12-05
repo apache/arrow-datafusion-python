@@ -45,8 +45,10 @@ from datafusion.expr import (
     BinaryExpr,
     Column,
     CopyTo,
+    CreateExternalCatalog,
     CreateIndex,
     DmlStatement,
+    DropCatalog,
     DropCatalogSchema,
     Filter,
     Limit,
@@ -433,11 +435,41 @@ def test_dml_statement():
     assert isinstance(plan, DmlStatement)
 
 
-def drop_catalog_schema():
-    ctx = SessionContext()
-    plan = ctx.sql("drop schema cat").logical_plan()
-    plan = plan.to_variant()
-    assert isinstance(plan, DropCatalogSchema)
+def _ddl_variant(sql):
+    # SessionContext.sql runs DDL right away and returns an empty plan.
+    # EXPLAIN plans the statement without running it.
+    (plan,) = SessionContext().sql(f"EXPLAIN {sql}").logical_plan().inputs()
+    return plan.to_variant()
+
+
+def test_drop_catalog_schema():
+    drop = _ddl_variant("DROP SCHEMA IF EXISTS cat.sch CASCADE")
+    assert isinstance(drop, DropCatalogSchema)
+    assert drop.name() == "cat.sch"
+    assert drop.if_exists()
+    assert drop.cascade()
+
+
+def test_drop_catalog():
+    drop = _ddl_variant("DROP CATALOG IF EXISTS cat CASCADE")
+    assert isinstance(drop, DropCatalog)
+    assert drop.name() == "cat"
+    assert drop.if_exists()
+    assert drop.cascade()
+
+
+def test_create_external_catalog():
+    create = _ddl_variant(
+        "CREATE EXTERNAL CATALOG IF NOT EXISTS cat STORED AS memory "
+        "LOCATION 's3://bucket/path' OPTIONS ('k' 'v')"
+    )
+    assert isinstance(create, CreateExternalCatalog)
+    assert create.catalog_name() == "cat"
+    assert create.catalog_type() == "MEMORY"
+    assert create.location() == "s3://bucket/path"
+    assert create.if_not_exists()
+    assert not create.or_replace()
+    assert create.options() == {"k": "v"}
 
 
 def test_recursive_query():
