@@ -2843,7 +2843,7 @@ Package Contents
 
    Returns the value for a given key in the map.
 
-   Returns ``[None]`` if the key is absent.
+   Returns ``[]`` if the key is absent.
 
    .. seealso:: This is an alias for :py:func:`map_extract`.
 
@@ -4319,7 +4319,7 @@ Package Contents
 
    Returns the value for a given key in the map.
 
-   Returns ``[None]`` if the key is absent.
+   Returns ``[]`` if the key is absent.
 
    .. rubric:: Examples
 
