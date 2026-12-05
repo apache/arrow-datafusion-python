@@ -123,6 +123,24 @@ def test_session_config_set_rejects_an_unparsable_value():
         SessionConfig().set("datafusion.execution.batch_size", "not_an_int")
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("datafusion.execution.time_zone", "1"),
+        ("datafusion.execution.parquet.coerce_int96_tz", "bogus"),
+        ("datafusion.execution.parquet.compression", "bogus"),
+        ("datafusion.execution.parquet.statistics_enabled", "bogus"),
+        ("datafusion.execution.parquet.encoding", "bogus"),
+    ],
+)
+def test_set_rejects_an_invalid_value(key, value):
+    """Values DataFusion validates are rejected by SQL `SET` and `SessionConfig.set`."""
+    with pytest.raises(ValueError, match="Invalid or Unsupported Configuration"):
+        SessionConfig().set(key, value)
+    with pytest.raises(ValueError, match="Invalid or Unsupported Configuration"):
+        SessionContext().sql(f"SET {key} = '{value}'")
+
+
 def test_session_config_constructor_applies_options():
     """A dict passed to the constructor reaches the session's options."""
     config = SessionConfig(
