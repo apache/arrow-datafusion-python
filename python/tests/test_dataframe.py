@@ -62,8 +62,6 @@ from datafusion.dataframe_formatter import (
 from datafusion.expr import EXPR_TYPE_ERROR, Window
 from pyarrow.csv import write_csv
 
-pa_cffi = pytest.importorskip("pyarrow.cffi")
-
 MB = 1024 * 1024
 
 
@@ -2392,6 +2390,7 @@ def test_arrow_c_stream_order():
 
 
 def test_arrow_c_stream_schema_selection(fail_collect):
+    pa_cffi = pytest.importorskip("pyarrow.cffi")
     ctx = SessionContext()
 
     batch = pa.RecordBatch.from_arrays(
@@ -2427,6 +2426,7 @@ def test_arrow_c_stream_schema_selection(fail_collect):
 
 
 def test_arrow_c_stream_schema_mismatch(fail_collect):
+    pa_cffi = pytest.importorskip("pyarrow.cffi")
     ctx = SessionContext()
 
     batch = pa.RecordBatch.from_arrays(
