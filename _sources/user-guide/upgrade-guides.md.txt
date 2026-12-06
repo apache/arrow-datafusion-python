@@ -103,8 +103,10 @@ to apply only while inferring the schema. It now also decides which fields are
 read as null. Fields that match the pattern are read as null, where they used
 to come back as the literal text, or fail to parse in a numeric column. Fields
 that do not match are read as values, and that includes empty fields, which
-used to be read as null. To keep empty fields null, add an empty alternative to
-the pattern:
+used to be read as null. In a column that is not a string, such an empty field
+now fails to parse. The missing fields of rows allowed by `truncated_rows` are
+read the same way. To keep empty and missing fields null, add an empty
+alternative to the pattern:
 
 ```python
 CsvReadOptions().with_null_regex(r"^(null|NULL|N/A)$")  # empty fields read as ""
@@ -113,14 +115,36 @@ CsvReadOptions().with_null_regex(r"^(null|NULL|N/A|)$")  # empty fields read as 
 
 ### Session time zone values are validated
 
-Setting `datafusion.execution.time_zone` to a value that is not a valid time
-zone now raises a `ValueError` when it is set, through either SQL `SET` or
+Setting `datafusion.execution.time_zone` or
+`datafusion.execution.parquet.coerce_int96_tz` to a value that is not a valid
+time zone now raises a `ValueError` when it is set, through either SQL `SET` or
 {py:meth}`~datafusion.context.SessionConfig.set`. Use a time zone name such as
 `'America/New_York'` or an offset such as `'+05:00'`.
 
 ```python
 ctx.sql("SET TIME ZONE = 1")  # before: accepted; after: ValueError
 ctx.sql("SET TIME ZONE = 'UTC'")  # accepted, before and after
+```
+
+### Parquet writer settings are validated
+
+Setting `datafusion.execution.parquet.compression`,
+`datafusion.execution.parquet.statistics_enabled`, or
+`datafusion.execution.parquet.encoding` to a value DataFusion does not
+recognize now raises a `ValueError` when it is set, through either SQL `SET` or
+{py:meth}`~datafusion.context.SessionConfig.set`. These values used to be
+accepted when they were set.
+
+{py:class}`~datafusion.dataframe.ParquetWriterOptions` checks the same settings,
+and `writer_version`, before anything is written. An unrecognized value raises
+a `ValueError` from
+{py:meth}`~datafusion.dataframe.DataFrame.write_parquet_with_options`. An
+unrecognized `statistics_enabled` used to be replaced with `"page"` without an
+error, and an unrecognized `writer_version` used to raise a `RuntimeError`.
+
+```python
+options = ParquetWriterOptions(statistics_enabled="pages")
+df.write_parquet_with_options(path, options)  # before: page statistics; after: ValueError
 ```
 
 ## DataFusion 55.0.0

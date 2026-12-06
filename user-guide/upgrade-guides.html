@@ -620,8 +620,10 @@ to apply only while inferring the schema. It now also decides which fields are
 read as null. Fields that match the pattern are read as null, where they used
 to come back as the literal text, or fail to parse in a numeric column. Fields
 that do not match are read as values, and that includes empty fields, which
-used to be read as null. To keep empty fields null, add an empty alternative to
-the pattern:</p>
+used to be read as null. In a column that is not a string, such an empty field
+now fails to parse. The missing fields of rows allowed by <code class="docutils literal notranslate"><span class="pre">truncated_rows</span></code> are
+read the same way. To keep empty and missing fields null, add an empty
+alternative to the pattern:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">CsvReadOptions</span><span class="p">()</span><span class="o">.</span><span class="n">with_null_regex</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^(null|NULL|N/A)$&quot;</span><span class="p">)</span>  <span class="c1"># empty fields read as &quot;&quot;</span>
 <span class="n">CsvReadOptions</span><span class="p">()</span><span class="o">.</span><span class="n">with_null_regex</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^(null|NULL|N/A|)$&quot;</span><span class="p">)</span>  <span class="c1"># empty fields read as null</span>
 </pre></div>
@@ -629,12 +631,32 @@ the pattern:</p>
 </section>
 <section id="session-time-zone-values-are-validated">
 <h3>Session time zone values are validated<a class="headerlink" href="#session-time-zone-values-are-validated" title="Link to this heading">#</a></h3>
-<p>Setting <code class="docutils literal notranslate"><span class="pre">datafusion.execution.time_zone</span></code> to a value that is not a valid time
-zone now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it is set, through either SQL <code class="docutils literal notranslate"><span class="pre">SET</span></code> or
+<p>Setting <code class="docutils literal notranslate"><span class="pre">datafusion.execution.time_zone</span></code> or
+<code class="docutils literal notranslate"><span class="pre">datafusion.execution.parquet.coerce_int96_tz</span></code> to a value that is not a valid
+time zone now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it is set, through either SQL <code class="docutils literal notranslate"><span class="pre">SET</span></code> or
 <a class="reference internal" href="../autoapi/datafusion/context/index.html#datafusion.context.SessionConfig.set" title="datafusion.context.SessionConfig.set"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set()</span></code></a>. Use a time zone name such as
 <code class="docutils literal notranslate"><span class="pre">'America/New_York'</span></code> or an offset such as <code class="docutils literal notranslate"><span class="pre">'+05:00'</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ctx</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">&quot;SET TIME ZONE = 1&quot;</span><span class="p">)</span>  <span class="c1"># before: accepted; after: ValueError</span>
 <span class="n">ctx</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">&quot;SET TIME ZONE = &#39;UTC&#39;&quot;</span><span class="p">)</span>  <span class="c1"># accepted, before and after</span>
+</pre></div>
+</div>
+</section>
+<section id="parquet-writer-settings-are-validated">
+<h3>Parquet writer settings are validated<a class="headerlink" href="#parquet-writer-settings-are-validated" title="Link to this heading">#</a></h3>
+<p>Setting <code class="docutils literal notranslate"><span class="pre">datafusion.execution.parquet.compression</span></code>,
+<code class="docutils literal notranslate"><span class="pre">datafusion.execution.parquet.statistics_enabled</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">datafusion.execution.parquet.encoding</span></code> to a value DataFusion does not
+recognize now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when it is set, through either SQL <code class="docutils literal notranslate"><span class="pre">SET</span></code> or
+<a class="reference internal" href="../autoapi/datafusion/context/index.html#datafusion.context.SessionConfig.set" title="datafusion.context.SessionConfig.set"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set()</span></code></a>. These values used to be
+accepted when they were set.</p>
+<p><a class="reference internal" href="../autoapi/datafusion/dataframe/index.html#datafusion.dataframe.ParquetWriterOptions" title="datafusion.dataframe.ParquetWriterOptions"><code class="xref py py-class docutils literal notranslate"><span class="pre">ParquetWriterOptions</span></code></a> checks the same settings,
+and <code class="docutils literal notranslate"><span class="pre">writer_version</span></code>, before anything is written. An unrecognized value raises
+a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> from
+<a class="reference internal" href="../autoapi/datafusion/dataframe/index.html#datafusion.dataframe.DataFrame.write_parquet_with_options" title="datafusion.dataframe.DataFrame.write_parquet_with_options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">write_parquet_with_options()</span></code></a>. An
+unrecognized <code class="docutils literal notranslate"><span class="pre">statistics_enabled</span></code> used to be replaced with <code class="docutils literal notranslate"><span class="pre">&quot;page&quot;</span></code> without an
+error, and an unrecognized <code class="docutils literal notranslate"><span class="pre">writer_version</span></code> used to raise a <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">options</span> <span class="o">=</span> <span class="n">ParquetWriterOptions</span><span class="p">(</span><span class="n">statistics_enabled</span><span class="o">=</span><span class="s2">&quot;pages&quot;</span><span class="p">)</span>
+<span class="n">df</span><span class="o">.</span><span class="n">write_parquet_with_options</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span>  <span class="c1"># before: page statistics; after: ValueError</span>
 </pre></div>
 </div>
 </section>
@@ -1156,6 +1178,7 @@ using the specific datafusion project crates.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#map-extract-and-element-at-return-an-empty-list-for-a-missing-key"><code class="docutils literal notranslate"><span class="pre">map_extract</span></code> and <code class="docutils literal notranslate"><span class="pre">element_at</span></code> return an empty list for a missing key</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#csv-null-regex-applies-to-the-data">CSV <code class="docutils literal notranslate"><span class="pre">null_regex</span></code> applies to the data</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#session-time-zone-values-are-validated">Session time zone values are validated</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#parquet-writer-settings-are-validated">Parquet writer settings are validated</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#datafusion-55-0-0">DataFusion 55.0.0</a><ul class="visible nav section-nav flex-column">
