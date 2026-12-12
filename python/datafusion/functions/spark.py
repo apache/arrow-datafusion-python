@@ -479,8 +479,9 @@ def stack(n: Expr | int, *cols: Expr) -> Expr:
     """Spark ``stack``: separate ``cols`` into ``n`` rows.
 
     The rows are returned as one list of structs with the fields ``col0``,
-    ``col1`` and so on; unnest the list to get one row each. ``n`` must be an
-    integer literal. Rows that run out of values are padded with NULLs.
+    ``col1`` and so on. Unnest the list to get one row each, as pyspark
+    returns them. ``n`` must be an integer literal. Rows that run out of
+    values are padded with NULLs.
 
     Examples:
         >>> ctx = dfn.SessionContext()
@@ -491,6 +492,8 @@ def stack(n: Expr | int, *cols: Expr) -> Expr:
         ...     ).alias("v")
         ... )
         >>> r.collect_column("v")[0].as_py()
+        [{'col0': 1, 'col1': 2}, {'col0': 3, 'col1': None}]
+        >>> r.unnest_columns("v").collect_column("v").to_pylist()
         [{'col0': 1, 'col1': 2}, {'col0': 3, 'col1': None}]
     """
     return Expr(_f.stack(_coerce_i32(n).expr, *[c.expr for c in cols]))
@@ -1856,7 +1859,9 @@ def soundex(col: Expr) -> Expr:
 def encode(col: Expr, charset: Expr | str) -> Expr:
     """Spark ``encode``: encode a string as binary in the character set ``charset``.
 
-    ``charset`` accepts a native ``str`` or an :class:`Expr`.
+    ``charset`` accepts a native ``str`` or an :class:`Expr`. Characters that
+    ``charset`` cannot represent become ``?``, as in Spark 3.5: ``"é"`` in
+    ``"US-ASCII"`` gives ``b"?"``. Spark 4 raises an error there by default.
 
     Examples:
         >>> ctx = dfn.SessionContext()
@@ -1902,8 +1907,11 @@ def to_binary(col: Expr, format: Expr | str | None = None) -> Expr:
 def try_to_binary(col: Expr, format: Expr | str | None = None) -> Expr:
     """Spark ``try_to_binary``: like ``to_binary``, but NULL instead of an error.
 
-    ``format`` defaults to ``"hex"``. As in :py:func:`to_binary`, a bare
-    ``str`` is the format itself, not a column name.
+    ``format`` defaults to ``"hex"``. A value that cannot be converted, or a
+    format that is not recognized, gives NULL. As in :py:func:`to_binary`,
+    the format must be a constant and a bare ``str`` is the format itself,
+    not a column name: a column passed as ``format`` fails at planning even
+    when every value in it is a valid format.
 
     Examples:
         >>> ctx = dfn.SessionContext()

@@ -579,6 +579,16 @@ def test_try_to_binary(df):
     assert _val(df, spark.try_to_binary(lit("abc"), "no-such-format")) is None
 
 
+def test_try_to_binary_column():
+    ctx = SessionContext()
+    values = ctx.from_pydict({"s": ["61", "xyz", None]})
+
+    result = values.select(spark.try_to_binary(col("s")).alias("v"))
+
+    # A malformed value gives NULL without affecting the other rows.
+    assert result.collect_column("v").to_pylist() == [b"a", None, None]
+
+
 def test_stack(df):
     stacked = spark.stack(2, lit(1), lit(2), lit(3))
     assert _val(df, stacked) == [
