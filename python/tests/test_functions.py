@@ -1259,6 +1259,25 @@ def test_timezone():
     )
 
 
+def test_timezone_keeps_nanoseconds():
+    ctx = SessionContext()
+    # 2024-01-01T12:00:00.123456789Z as an integer, so no Python datetime
+    # truncates it to microseconds.
+    noon_utc_ns = 1_704_110_400_123_456_789
+    df = ctx.from_pydict({"ns": [noon_utc_ns]})
+
+    result = df.select(
+        f.timezone(
+            "America/Denver", column("ns").cast(pa.timestamp("ns", tz="UTC"))
+        ).alias("wall_clock")
+    ).collect()[0]
+
+    # 05:00:00.123456789 in Denver, without a timezone.
+    assert result.column(0) == pa.array(
+        [noon_utc_ns - 7 * 3600 * 1_000_000_000], type=pa.timestamp("ns")
+    )
+
+
 def test_temporal_functions(df):
     df = df.select(
         f.date_part("month", column("d")),

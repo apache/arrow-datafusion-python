@@ -2590,6 +2590,13 @@ def timezone(zone: str, arg: Expr) -> Expr:
     timestamp without a timezone is read as a wall-clock time in ``zone`` and
     becomes a timestamp with that timezone.
 
+    Any other input, such as a string, is cast to a timestamp with the timezone
+    ``zone`` when the cast succeeds. A string without an offset is read as a
+    wall-clock time in ``zone``: ``2024-01-01T12:00:00`` becomes noon in Denver
+    (19:00 UTC) for ``"America/Denver"``. A string with an offset keeps its
+    instant: ``2024-01-01T12:00:00Z`` stays 12:00 UTC. Both return a
+    ``timestamp[ns, tz=America/Denver]``.
+
     Args:
         zone: Target timezone, such as ``"America/Denver"`` or ``"+05:30"``.
         arg: The timestamp expression to convert.

@@ -771,6 +771,8 @@ F.left(col("c_phone"), lit(2))                # prefix shortcut
 `make_date`, `make_time`, `to_date`, `to_time`, `to_local_time`, `timezone`,
 `date_format`
 
+*`timezone` requires datafusion-python 56 or newer.*
+
 **Conditional**: `case`, `when`, `coalesce`, `nullif`, `ifnull`, `nvl`, `nvl2`
 
 **Array/List**: `array`, `make_array`, `array_agg`, `array_length`,
